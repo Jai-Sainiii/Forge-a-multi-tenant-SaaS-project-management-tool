@@ -1,6 +1,6 @@
 import { prisma } from "../lib/prisma.js";
 import { type Request, type Response } from "express";
-import redis from "../config/redis/client.js";
+import { cacheWorkspace, getCachedWorkspace } from "../utils/workspaceCache.js";
 
 export const getAllWorkspaces = async (req: Request, res: Response) => {
     try {
@@ -94,13 +94,13 @@ export const getSingleWorkspaceData = async (req: Request, res: Response) => {
         const { workspaceID } = req.params;
         const workspaceid = Number(workspaceID);
 
-        const cacheData = await redis.get(`workspace:${workspaceid} user:${user.id}`);
-        if(cacheData){
-            return res.json({ success: true, workspaceData: JSON.parse(cacheData)});
-        }
-
         if (isNaN(workspaceid)) {
             return res.status(400).json({ success: false, message: "Invalid workspace ID" });
+        }
+
+        const cachedData = await getCachedWorkspace(workspaceid, user.id);
+        if (cachedData) {
+            return res.json({ success: true, workspaceData: cachedData });
         }
 
         const workspace = await prisma.workspace.findUnique({
@@ -178,9 +178,10 @@ export const getSingleWorkspaceData = async (req: Request, res: Response) => {
             }
         });
 
-        redis.set(`workspace:${workspaceid} user:${user.id}`, JSON.stringify({ workspace, projects, tasks, members }), 'EX', 60 * 60 * 24 * 7);
-        
-        res.json({ success: true, workspaceData: { workspace, projects, tasks, members }});
+        const workspaceData = { workspace, projects, tasks, members };
+        await cacheWorkspace(workspaceid, user.id, workspaceData);
+
+        res.json({ success: true, workspaceData });
     } catch (error) {
         console.error("Get single workspace data dashboard error:", error);
         res.status(500).json({ success: false, message: "Internal server error" });

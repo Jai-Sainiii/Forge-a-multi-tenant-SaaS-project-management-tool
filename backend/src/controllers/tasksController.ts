@@ -1,6 +1,6 @@
 import { type Request, type Response } from "express";
 import { prisma } from "../lib/prisma.js";
-import redis from "../config/redis/client.js";
+import { clearWorkspaceCache } from "../utils/workspaceCache.js";
 
 export const getTasks = async (req: Request, res: Response) => {
     try {
@@ -148,6 +148,8 @@ export const createTask = async(req:Request,res:Response)=>{
                 });
             }
         }
+
+        await clearWorkspaceCache(workspaceId);
 
         return res.status(200).json({success:true, task, taskMember})
     } catch (error) {
@@ -341,7 +343,7 @@ export const updateTask = async(req:Request,res:Response)=>{
             }
         });
 
-        await redis.del(`workspace:${taskObj.workspaceId}`);
+        await clearWorkspaceCache(taskObj.workspaceId);
 
         return res.status(200).json({ success: true, task });
     } catch (error) {
@@ -406,8 +408,7 @@ export const deleteTask = async(req:Request,res:Response)=>{
             }
         })
 
-        await redis.del(`workspace:${taskObj.workspaceId}`);
-        await redis.del(`workspace:${taskObj.workspaceId} user:${user.id}`);
+        await clearWorkspaceCache(taskObj.workspaceId);
 
         return res.status(200).json({success:true,task})
     } catch (error) {
@@ -476,8 +477,7 @@ export const TaskSubmitToReview = async(req:Request,res:Response)=>{
             }
         })
 
-        await redis.del(`workspace:${taskObj.workspaceId}`);
-        await redis.del(`workspace:${taskObj.workspaceId} user:${user.id}`);
+        await clearWorkspaceCache(taskObj.workspaceId);
 
         return res.status(200).json({success:true, task})
     } catch (error) {
@@ -546,8 +546,7 @@ export const updateTaskStatus = async(req:Request, res:Response)=>{
             }
         });
 
-        await redis.del(`workspace:${taskObj.workspaceId}`);
-        await redis.del(`workspace:${taskObj.workspaceId} user:${user.id}`);
+        await clearWorkspaceCache(taskObj.workspaceId);
 
         return res.status(200).json({ success: true, task });
     } catch (error) {

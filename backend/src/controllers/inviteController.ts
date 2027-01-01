@@ -1,3 +1,4 @@
+import { clearWorkspaceCache } from "../utils/workspaceCache.js";
 import { type Request, type Response } from "express";
 import { prisma } from "../lib/prisma.js";
 import crypto from "crypto";
@@ -108,6 +109,8 @@ export const acceptInvite = async (req: Request, res: Response) => {
                 data: { isUsed: true, usedBy: user.id },
             }),
         ]);
+
+        await clearWorkspaceCache(invite.workspaceId);
 
         return res.status(200).json({
             success: true,

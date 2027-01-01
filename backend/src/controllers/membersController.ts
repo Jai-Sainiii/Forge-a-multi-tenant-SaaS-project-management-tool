@@ -1,6 +1,6 @@
 import { type Request, type Response } from "express";
 import { prisma } from "../lib/prisma.js"
-import redis from "../config/redis/client.js";
+import { clearWorkspaceCache } from "../utils/workspaceCache.js";
 
 
 export const getMembers = async (req: Request, res: Response) => {
@@ -94,8 +94,7 @@ export const updateMemberRole = async (req: Request, res: Response) => {
             }
         });
 
-        await redis.del(`workspace:${workspaceId} user:${updateUser}`);
-        await redis.del(`workspace:${workspaceId}`);
+        await clearWorkspaceCache(workspaceId);
 
         return res.status(200).json({ success: true, message: "Member role updated successfully", updateRole });
 
@@ -196,8 +195,7 @@ export const removeMember = async (req: Request, res: Response) => {
         });
 
         
-        await redis.del(`workspace:${workspaceId} user:${targetUserId}`);
-        await redis.del(`workspace:${workspaceId}`);
+        await clearWorkspaceCache(workspaceId);
 
         return res.status(200).json({ success: true, message: "Member removed successfully from workspace" });
 
