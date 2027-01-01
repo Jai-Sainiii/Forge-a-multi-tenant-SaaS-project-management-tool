@@ -1,4 +1,4 @@
-import redis from "../config/redis/client.js";
+import { clearWorkspaceCache } from "../utils/workspaceCache.js";
 import { prisma } from "../lib/prisma.js"
 import { type Request, type Response } from "express"
 
@@ -52,8 +52,7 @@ const createTeam = async (req: Request, res: Response) => {
             }
         });
 
-        await redis.del(`workspace:${project.workspaceId}`);
-        await redis.del(`workspace:${project.workspaceId} user:${user.id}`);
+        await clearWorkspaceCache(project.workspaceId);
 
         res.status(200).json({ success: true, team });
     } catch (error: any) {
@@ -162,8 +161,7 @@ const updateTeam = async (req: Request, res: Response) => {
             }
         })
 
-        await redis.del(`workspace:${project.workspaceId}`);
-        await redis.del(`workspace:${project.workspaceId} user:${user.id}`);
+        await clearWorkspaceCache(project.workspaceId);
 
         res.status(200).json({ success: true, team })
     } catch (error: any) {
@@ -219,8 +217,7 @@ const deleteTeam = async (req: Request, res: Response) => {
             }
         })
 
-        await redis.del(`workspace:${project.workspaceId}`);
-        await redis.del(`workspace:${project.workspaceId} user:${user.id}`);
+        await clearWorkspaceCache(project.workspaceId);
 
         res.status(200).json({ success: true, team })
     } catch (error: any) {
@@ -310,8 +307,7 @@ const addTeamMember = async (req: Request, res: Response) => {
             }
         })
 
-        await redis.del(`workspace:${team.project.workspaceId}`);
-        await redis.del(`workspace:${team.project.workspaceId} user:${user.id}`);
+        await clearWorkspaceCache(team.project.workspaceId);
 
         res.status(200).json({ success: true, message: "Added to team", user: newTeamMember })
     } catch (error: any) {
@@ -462,8 +458,7 @@ const updateTeamMember = async (req: Request, res: Response) => {
             }
         })
 
-        await redis.del(`workspace:${teamMember.team.project.workspaceId}`);
-        await redis.del(`workspace:${teamMember.team.project.workspaceId} user:${user.id}`);
+        await clearWorkspaceCache(teamMember.team.project.workspaceId);
 
         res.status(200).json({ success: true, message: "Team member updated", updatedMember })
     } catch (error: any) {
@@ -528,8 +523,7 @@ const deleteTeamMember = async (req: Request, res: Response) => {
             where: { id: memberID }
         })
 
-        await redis.del(`workspace:${teamMember.team.project.workspaceId}`);
-        await redis.del(`workspace:${teamMember.team.project.workspaceId} user:${user.id}`);
+        await clearWorkspaceCache(teamMember.team.project.workspaceId);
 
         res.status(200).json({ success: true, message: "Team member removed", deletedMember })
     } catch (error: any) {

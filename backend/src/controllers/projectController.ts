@@ -1,6 +1,6 @@
 import { type Request, type Response } from "express";
 import { prisma } from "../lib/prisma.js";
-import redis from "../config/redis/client.js";
+import { clearWorkspaceCache } from "../utils/workspaceCache.js";
 
 export const createProject = async (req: Request, res: Response) => {
   try {
@@ -53,6 +53,8 @@ export const createProject = async (req: Request, res: Response) => {
         position: "admin",
       },
     });
+
+    await clearWorkspaceCache(project.workspaceId);
 
     res.json({ message: "Project created successfully", project, projectMember });
   } catch (error) {
@@ -255,7 +257,7 @@ export const updateProject = async (req: Request, res: Response) => {
       },
     });
 
-    await redis.del(`workspace:${project.workspaceId}`);
+    await clearWorkspaceCache(project.workspaceId);
 
     return res.status(200).json({ success: true, project: updatedProject });
   } catch (error) {
@@ -354,8 +356,7 @@ export const addProjectMember = async (req: Request, res: Response) => {
       },
     });
 
-    await redis.del(`workspace:${project.workspaceId} user:${userId}`);
-    await redis.del(`workspace:${project.workspaceId}`);
+    await clearWorkspaceCache(project.workspaceId);
 
     return res.status(200).json({ success: true, member: newMember });
   } catch (error) {
@@ -440,8 +441,7 @@ export const updateProjectMember = async (req: Request, res: Response) => {
       }
     });
 
-    await redis.del(`workspace:${project.workspaceId} user:${targetUserId}`);
-    await redis.del(`workspace:${project.workspaceId}`);
+    await clearWorkspaceCache(project.workspaceId);
 
     return res.status(200).json({ success: true, member: updatedMember });
   } catch (error) {
@@ -533,8 +533,7 @@ export const deleteProjectMember = async (req: Request, res: Response) => {
       where: { id: targetProjectMember.id }
     });
 
-    await redis.del(`workspace:${project.workspaceId} user:${targetUserId}`);
-    await redis.del(`workspace:${project.workspaceId}`);
+    await clearWorkspaceCache(project.workspaceId);
 
     return res.status(200).json({ success: true, message: "Member removed successfully from project" });
   } catch (error) {

@@ -1,4 +1,4 @@
-import redis from "../config/redis/client.js";
+import { clearWorkspaceCache } from "../utils/workspaceCache.js";
 import { prisma } from "../lib/prisma.js";
 import { type Request, type Response } from "express";
 
@@ -126,8 +126,7 @@ export const updateWorkSpace = async (req: Request, res: Response) => {
       data: updateData,
     });
 
-    await redis.del(`workspace:${workspaceID}`);
-    await redis.del(`workspace:${workspaceID} user:${user.id}`);
+    await clearWorkspaceCache(workspaceID);
 
     res.json({ success: true, workspace: updatedWorkspace });
   } catch (error) {
@@ -170,8 +169,7 @@ export const deleteWorkSpace = async (req: Request, res: Response) => {
       where: { id: workspaceID },
     });
 
-    await redis.del(`workspace:${workspaceID}`);
-    await redis.del(`workspace:${workspaceID} user:${user.id}`);
+    await clearWorkspaceCache(workspaceID);
 
     res.json({ success: true, message: "Workspace deleted successfully" });
   } catch (error) {
@@ -226,8 +224,7 @@ export const updateWorkspaceAvatarColor = async(req: Request, res: Response) => 
       },
     });
 
-    await redis.del(`workspace:${workspaceID}`);
-    await redis.del(`workspace:${workspaceID} user:${user.id}`);
+    await clearWorkspaceCache(workspaceID);
 
     res.json({ success: true, workspace: updatedWorkspace });
   } catch (error) {
