@@ -1,3 +1,4 @@
+import { type Prisma } from "../generated/prisma/client.js";
 import { type Request, type Response } from "express";
 import { prisma } from "../lib/prisma.js";
 import { clearWorkspaceCache } from "../utils/workspaceCache.js";
@@ -310,10 +311,12 @@ export const updateTask = async(req:Request,res:Response)=>{
         if (status !== undefined) updateData.status = status;
         if (priority !== undefined) updateData.priority = priority;
 
-        await prisma.task.update({
-            where: { id: taskID },
-            data: updateData
-        });
+        const changes: Prisma.PrismaPromise<unknown>[] = [
+            prisma.task.update({
+                where: { id: taskID },
+                data: updateData
+            })
+        ];
 
         if (assigneeIds !== undefined && Array.isArray(assigneeIds)) {
             const projectMembers = await prisma.projectMember.findMany({
@@ -331,9 +334,9 @@ export const updateTask = async(req:Request,res:Response)=>{
             });
             const adminUserIds = existingAdmins.map(m => m.userId);
 
-            await prisma.taskMember.deleteMany({
+            changes.push(prisma.taskMember.deleteMany({
                 where: { taskId: taskID }
-            });
+            }));
 
             const allAssigneeIds = Array.from(new Set([...assigneeIds.map(Number), ...adminUserIds]));
             const newMemberData = allAssigneeIds.map((uid) => ({
@@ -343,11 +346,15 @@ export const updateTask = async(req:Request,res:Response)=>{
             }));
 
             if (newMemberData.length > 0) {
-                await prisma.taskMember.createMany({
+                changes.push(prisma.taskMember.createMany({
                     data: newMemberData
-                });
+                }));
             }
         }
+
+        // All or nothing: a rejected or failed edit must not leave the task half
+        // updated or without its assignees.
+        await prisma.$transaction(changes);
 
         const task = await prisma.task.findUnique({
             where: { id: taskID },
