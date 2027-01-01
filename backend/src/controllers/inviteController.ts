@@ -1,12 +1,26 @@
 import { type Request, type Response } from "express";
 import { prisma } from "../lib/prisma.js";
 import crypto from "crypto";
+import { ASSIGNABLE_ROLES, isAssignableRole } from "../utils/roles.js";
 
 export const generateInvite = async (req: Request, res: Response) => {
     try {
         const user = req.body.user;
         const workspaceId = Number(req.params.workspaceId);
-        const { role } = req.body;
+        const role = req.body.role || "member";
+
+        if (isNaN(workspaceId)) {
+            return res.status(400).json({ success: false, message: "Invalid workspace ID" });
+        }
+
+        // "owner" is left out on purpose: an admin could otherwise invite a
+        // second account as owner and take over the workspace.
+        if (!isAssignableRole(role)) {
+            return res.status(400).json({
+                success: false,
+                message: `Role must be one of: ${ASSIGNABLE_ROLES.join(", ")}`,
+            });
+        }
 
         const callerMember = await prisma.member.findFirst({
             where: {
@@ -34,7 +48,7 @@ export const generateInvite = async (req: Request, res: Response) => {
                 token,
                 workspaceId,
                 createdBy: user.id,
-                role: role || "member",
+                role,
                 expiresAt,
             },
         });

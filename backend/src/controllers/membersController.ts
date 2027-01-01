@@ -1,3 +1,4 @@
+import { ASSIGNABLE_ROLES, isAssignableRole } from "../utils/roles.js";
 import { type Request, type Response } from "express";
 import { prisma } from "../lib/prisma.js"
 import redis from "../config/redis/client.js";
@@ -5,10 +6,36 @@ import redis from "../config/redis/client.js";
 
 export const getMembers = async (req: Request, res: Response) => {
     try {
-        const workspaceID = req.params.workspaceID;
+        const user = req.body.user;
+        const workspaceID = Number(req.params.workspaceID);
+
+        if (isNaN(workspaceID)) {
+            return res.status(400).json({ success: false, message: "Invalid workspace ID" });
+        }
+
+        const workspace = await prisma.workspace.findUnique({
+            where: { id: workspaceID }
+        });
+
+        if (!workspace) {
+            return res.status(404).json({ success: false, message: "Workspace not found" });
+        }
+
+        const callerMember = await prisma.member.findFirst({
+            where: {
+                workspaceId: workspaceID,
+                userId: user.id,
+                isActive: true
+            }
+        });
+
+        if (!callerMember && workspace.userId !== user.id) {
+            return res.status(403).json({ success: false, message: "Only workspace members can see its members." });
+        }
+
         const members = await prisma.member.findMany({
             where:{
-                workspaceId: Number(workspaceID)
+                workspaceId: workspaceID
             },
             include:{
                 user:{
@@ -44,6 +71,10 @@ export const updateMemberRole = async (req: Request, res: Response) => {
 
         if (role === "owner"){
             return res.status(400).json({ success: false, message: "Owner cannot be changed" });
+        }
+
+        if (!isAssignableRole(role)) {
+            return res.status(400).json({ success: false, message: `Role must be one of: ${ASSIGNABLE_ROLES.join(", ")}` });
         }
 
         const workspace = await prisma.workspace.findUnique({
@@ -84,7 +115,10 @@ export const updateMemberRole = async (req: Request, res: Response) => {
             return res.status(404).json({ success: false, message: "Target member not found in this workspace" });
         }
 
-       
+        if (targetMember.role === "owner") {
+            return res.status(400).json({ success: false, message: "Owner cannot be changed" });
+        }
+
         const updateRole = await prisma.member.update({
             where: {
                 id: targetMember.id
