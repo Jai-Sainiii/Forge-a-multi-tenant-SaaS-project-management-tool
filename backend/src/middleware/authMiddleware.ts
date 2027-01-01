@@ -3,12 +3,14 @@ import { prisma } from "../lib/prisma.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import dotenv from "dotenv";
+import crypto from "crypto";
 import { sendOtpEmail } from "../utils/mailer.js";
+import { clearOtpAttempts, countOtpAttempt } from "../utils/otpAttempts.js";
 
 dotenv.config();
 
 const generateOtp = (): string => {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return crypto.randomInt(100000, 1000000).toString();
 };
 
 export const signup = async (req: Request, res: Response) => {
@@ -92,6 +94,7 @@ export const login = async (req: Request, res: Response) => {
                 }
             });
 
+            await clearOtpAttempts("signup", user.id);
             await sendOtpEmail(email, otp, 'signup');
 
             return res.status(403).json({
@@ -154,6 +157,10 @@ export const verifyOtp = async (req: Request, res: Response) => {
             return res.status(400).json({ message: "Verification code expired. Please request a new one." });
         }
 
+        if (!(await countOtpAttempt("signup", user.id))) {
+            return res.status(429).json({ message: "Too many wrong attempts. Please request a new code." });
+        }
+
         if (user.otpCode !== code) {
             return res.status(400).json({ message: "Invalid verification code" });
         }
@@ -166,6 +173,7 @@ export const verifyOtp = async (req: Request, res: Response) => {
                 otpExpires: null
             }
         });
+        await clearOtpAttempts("signup", user.id);
 
         const JWT_SECRET = process.env.JWT_SECRET;
         if (!JWT_SECRET) {
@@ -223,6 +231,7 @@ export const resendOtp = async (req: Request, res: Response) => {
             }
         });
 
+        await clearOtpAttempts("signup", user.id);
         await sendOtpEmail(email, otp, 'signup');
 
         res.json({ message: "Verification OTP has been resent successfully." });
@@ -261,6 +270,7 @@ export const forgotPassword = async (req: Request, res: Response) => {
             }
         });
 
+        await clearOtpAttempts("reset", user.id);
         await sendOtpEmail(email, otp, 'reset');
 
         res.json({ message: "Password reset OTP sent to your email." });
@@ -291,6 +301,10 @@ export const resetPassword = async (req: Request, res: Response) => {
             return res.status(400).json({ message: "Password reset code expired. Please request a new one." });
         }
 
+        if (!(await countOtpAttempt("reset", user.id))) {
+            return res.status(429).json({ message: "Too many wrong attempts. Please request a new code." });
+        }
+
         if (user.resetOtpCode !== code) {
             return res.status(400).json({ message: "Invalid reset code" });
         }
@@ -306,6 +320,7 @@ export const resetPassword = async (req: Request, res: Response) => {
                 isVerified: true
             }
         });
+        await clearOtpAttempts("reset", user.id);
 
         res.json({ message: "Password reset successfully. You can now log in." });
     } catch (error) {
@@ -473,7 +488,10 @@ export const googleAuthCallback = async (req: Request, res: Response) => {
                     where: { id: user.id },
                     data: { 
                         googleId: googleUser.sub,
-                        isVerified: true
+                        isVerified: true,
+                        // Nobody has proved they own this address yet, so a
+                        // password set at signup may be a stranger's.
+                        ...(user.isVerified ? {} : { password: null, otpCode: null, otpExpires: null })
                     },
                 });
             }

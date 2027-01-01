@@ -30,15 +30,13 @@ export const sendOtpEmail = async (email: string, otp: string, purpose: 'signup'
     </div>
   `;
 
-  // Always log to console for development ease
-  console.log(`\n==================================================`);
-  console.log(`[MAILER] Sending OTP to: ${email}`);
-  console.log(`[MAILER] OTP Code: ${otp}`);
-  console.log(`[MAILER] Purpose: ${purpose}`);
-  console.log(`==================================================\n`);
-
   if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
-    console.log(`[MAILER] SMTP credentials not fully configured. Falling back to console logging.`);
+    // A code in the production logs would let anyone who can read them sign in.
+    if (process.env.NODE_ENV === "production") {
+      console.error(`[MAILER] SMTP is not configured, so the ${purpose} code was not sent.`);
+    } else {
+      console.log(`[MAILER] SMTP is not configured. The ${purpose} code for ${email} is ${otp}`);
+    }
     return;
   }
 
