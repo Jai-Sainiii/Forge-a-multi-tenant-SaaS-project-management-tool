@@ -115,6 +115,32 @@ export const createTask = async(req:Request,res:Response)=>{
             return res.status(403).json({ success: false, message: "Unauthorized. Only project admins, workspace admins, or workspace owners can create tasks in this project." });
         }
 
+        // The role above is for the workspace in the URL, so the project has to
+        // belong to it. Otherwise an admin of one workspace could add tasks to
+        // another workspace's project.
+        const project = await prisma.projects.findFirst({
+            where: { id: projectID, workspaceId }
+        });
+
+        if (!project) {
+            return res.status(404).json({ success: false, message: "Project not found in this workspace" });
+        }
+
+        const assignees: number[] = Array.isArray(assigneeIds)
+            ? [...new Set<number>(assigneeIds.map(Number))].filter((uid) => uid !== Number(user.id))
+            : [];
+
+        if (assignees.length > 0) {
+            const assignable = await prisma.projectMember.findMany({
+                where: { projectId: projectID, userId: { in: assignees } }
+            });
+            const assignableIds = new Set(assignable.map((pm) => pm.userId));
+
+            if (assignees.some((uid) => !assignableIds.has(uid))) {
+                return res.status(400).json({ success: false, message: "One or more assignees are not members of this project." });
+            }
+        }
+
         const task = await prisma.task.create({
             data:{
                 title,
@@ -134,19 +160,14 @@ export const createTask = async(req:Request,res:Response)=>{
             }
         })
 
-        if (assigneeIds && Array.isArray(assigneeIds)) {
-            const memberData = assigneeIds
-                .filter((uid: any) => Number(uid) !== Number(user.id))
-                .map((uid: any) => ({
+        if (assignees.length > 0) {
+            await prisma.taskMember.createMany({
+                data: assignees.map((uid) => ({
                     taskId: task.id,
-                    userId: Number(uid),
+                    userId: uid,
                     role: "member"
-                }));
-            if (memberData.length > 0) {
-                await prisma.taskMember.createMany({
-                    data: memberData
-                });
-            }
+                }))
+            });
         }
 
         return res.status(200).json({success:true, task, taskMember})
